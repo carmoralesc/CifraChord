@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>CifraChord</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+
+<body>
+    <header>
+        <h1>CifraChord</h1>
+        <span id="site-badge" class="badge">—</span>
+    </header>
+
+    <main>
+        <div id="status" class="status">Detectando sitio…</div>
+
+        <div id="error" class="error" hidden></div>
+
+        <div id="controls" hidden>
+            <div class="meta">
+                <div><span class="lbl">Título:</span> <span id="meta-title">—</span></div>
+                <div><span class="lbl">Artista:</span> <span id="meta-artist">—</span></div>
+            </div>
+
+            <div class="transpose">
+                <button id="btn-down" title="Bajar semitono">−1</button>
+                <span id="transpose-display">0</span>
+                <button id="btn-up" title="Subir semitono">+1</button>
+                <button id="btn-reset" class="ghost" title="Volver a tono original">Reset</button>
+            </div>
+
+            <label class="lbl">ChordPro:</label>
+            <textarea id="chordpro-preview" readonly spellcheck="false"></textarea>
+
+            <div class="actions">
+                <button id="btn-copy" class="primary">📋 Copiar</button>
+                <button id="btn-download">⬇ Descargar .cho</button>
+            </div>
+        </div>
+    </main>
+
+    <script src="parser.js"></script>
+    <script src="popup.js"></script>
+</body>
+
+</html>
