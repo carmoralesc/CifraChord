@@ -30,33 +30,32 @@
         return P.SINGLE_CHORD_REGEX.test(txt);
     }
 
-    // NUEVA LÓGICA SIMPLIFICADA: Extrae el texto exacto y deja que el parser alinee.
     function extractRawLinesFromBlock(root) {
         if (!root) return [];
 
-        // Clonamos el nodo para no alterar la página web
         const clone = root.cloneNode(true);
 
-        // 1. Reemplazar el texto de los acordes por su data-name (por si usan ♯ o ♭)
+        // Reemplazar acordes con su data-name
         const allElements = clone.querySelectorAll('*');
         for (const el of allElements) {
             if (isChordElement(el)) {
                 const chord = el.getAttribute('data-name') || (el.textContent || '').trim();
-                if (chord) {
-                    el.textContent = chord;
-                }
+                if (chord) el.textContent = chord;
             }
         }
 
-        // 2. Convertir los <br> en saltos de línea reales
+        // Reemplazar <br> por saltos de línea
         const brs = clone.querySelectorAll('br');
         for (const br of brs) {
             br.replaceWith('\n');
         }
 
-        // 3. Obtener el texto puro preservando los espacios
         let text = clone.textContent || '';
-        text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\u00a0/g, ' ');
+
+        // LIMPIEZA CRÍTICA PARA CIFRA CLUB: Eliminar caracteres invisibles y estandarizar
+        text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        text = text.replace(/\u00a0/g, ' '); // Espacios no separables
+        text = text.replace(/[\u200B-\u200D\uFEFF]/g, ''); // Espacios de ancho cero y BOM
 
         const lines = text.split('\n');
         return P.processRawLines(lines);
@@ -64,27 +63,15 @@
 
     const BLOCK_SELECTORS = {
         'ultimate-guitar': [
-            '[data-cy="tab-content"] pre',
-            '[data-cy="tab-content"] code',
-            '[data-cy="tab-content"]',
-            '.js-tab-content pre',
-            '.js-tab-content',
-            'article > section:nth-child(2) > article > section',
-            'pre'
+            '[data-cy="tab-content"] pre', '[data-cy="tab-content"] code',
+            '[data-cy="tab-content"]', '.js-tab-content pre', '.js-tab-content',
+            'article > section:nth-child(2) > article > section', 'pre'
         ],
         'lacuerda': [
-            '#tabs_content pre',
-            '#tabs_content',
-            '.tabs_content pre',
-            '.tabs_content',
-            'pre'
+            '#tabs_content pre', '#tabs_content', '.tabs_content pre', '.tabs_content', 'pre'
         ],
         'cifraclub': [
-            '.cifra_cnt .pre',
-            '.cifra_cnt pre',
-            '#cifra .pre',
-            '#cifra pre',
-            '.pre'
+            '.cifra_cnt .pre', '.cifra_cnt pre', '#cifra .pre', '#cifra pre', '.pre'
         ]
     };
 
@@ -95,18 +82,13 @@
                 const els = document.querySelectorAll(sel);
                 if (!els.length) continue;
                 const good = Array.from(els).filter(el => (el.textContent || '').trim().length > 30);
-                if (good.length) {
-                    console.log(`[CifraChord] Selector "${sel}" → ${good.length} bloque(s)`);
-                    return good;
-                }
+                if (good.length) return good;
             } catch (e) { }
         }
-
         const candidates = Array.from(document.querySelectorAll('pre, code'));
         if (candidates.length) {
             candidates.sort((a, b) => (b.textContent || '').length - (a.textContent || '').length);
-            const biggest = candidates[0];
-            if ((biggest.textContent || '').length > 30) return [biggest];
+            if ((candidates[0].textContent || '').length > 30) return [candidates[0]];
         }
         return [];
     }
@@ -180,14 +162,12 @@
         if (!site) throw new Error('Sitio no soportado.');
 
         let metadata = site === 'ultimate-guitar' ? extractUGMetadata() : extractGenericMetadata();
-
         const blocks = await waitForContent(site, 8000);
         if (!blocks.length) throw new Error('No se encontró el bloque de cifrado.');
 
         const allLines = [];
         for (const block of blocks) {
-            const lines = extractRawLinesFromBlock(block);
-            allLines.push(...lines);
+            allLines.push(...extractRawLinesFromBlock(block));
         }
 
         return {

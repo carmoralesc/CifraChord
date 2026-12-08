@@ -4,17 +4,35 @@
     const CHORD_REGEX = /[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|°|ø|no)?[0-9]*(?:(?:sus|add|maj|min|dim|aug|no)?[0-9]+)?(?:\/[A-G][#b]?)?/g;
     const SINGLE_CHORD_REGEX = /^[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|°|ø|no)?[0-9]*(?:(?:sus|add|maj|min|dim|aug|no)?[0-9]+)?(?:\/[A-G][#b]?)?$/;
 
-    // Añadido "estrofa" para que detecte [Estrofa 1]
-    const SECTION_RE = /^(intro|introducci[oó]n|estrofa|verso|verse|coro|chorus|estribillo|pre[\s-]?coro|pre[\s-]?chorus|puente|bridge|instrumental|solo|interludio|interlude|outro|final|ending|tag|cierre|reintro|riff|puente instrumental)(\s*\d+)?$/i;
+    // Diccionario para estandarizar las secciones al español
+    const SECTION_TRANSLATIONS = {
+        'first part': 'Verso 1',
+        'second part': 'Verso 2',
+        'third part': 'Verso 3',
+        'part 1': 'Verso 1',
+        'part 2': 'Verso 2',
+        'chorus': 'Coro',
+        'bridge': 'Puente',
+        'intro': 'Intro',
+        'outro': 'Outro',
+        'instrumental': 'Instrumental',
+        'solo': 'Solo',
+        'pre-chorus': 'Pre Coro',
+        'pre chorus': 'Pre Coro',
+        'precoro': 'Pre Coro'
+    };
+
+    // Añadimos 'first part', 'second part' para que detecte los encabezados de Cifra Club
+    const SECTION_RE = /^(intro|introducci[oó]n|estrofa|verso|verse|coro|chorus|estribillo|pre[\s-]?coro|pre[\s-]?chorus|puente|bridge|instrumental|solo|interludio|interlude|outro|final|ending|tag|cierre|reintro|riff|puente instrumental|first part|second part|third part|part\s*\d+)(\s*\d+)?$/i;
 
     const SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
     const FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
     function isChordLine(line) {
-        const trimmed = String(line || '').trim();
+        // Limpieza extra de caracteres invisibles por si acaso
+        const trimmed = String(line || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
         if (!trimmed) return false;
         const stripped = trimmed.replace(CHORD_REGEX, '');
-        // Permitimos paréntesis y corchetes para que reconozca (D-A)
         return /^[\s|\-/:.,()\[\]]*$/.test(stripped) && CHORD_REGEX.test(trimmed);
     }
 
@@ -24,7 +42,13 @@
     }
 
     function normalizeSectionName(name) {
-        return String(name || '').trim().replace(/^\[|\]$/g, '').replace(/:$/, '').trim();
+        const cleaned = String(name || '').trim().replace(/^\[|\]$/g, '').replace(/:$/, '').trim();
+        const lower = cleaned.toLowerCase();
+        // Si está en el diccionario, devolvemos la traducción en español
+        if (SECTION_TRANSLATIONS[lower]) {
+            return SECTION_TRANSLATIONS[lower];
+        }
+        return cleaned;
     }
 
     function extractChordsWithPositions(text) {
@@ -47,7 +71,6 @@
 
         for (const c of sorted) {
             let pos = c.pos;
-            // Si el acorde está más a la derecha del texto, rellenamos con espacios
             if (pos > text.length) {
                 text = text + ' '.repeat(pos - text.length);
             }
@@ -102,7 +125,6 @@
                 continue;
             }
 
-            // Línea de letra normal
             if (pendingChords) {
                 out.push({ text: line, chords: pendingChords });
                 pendingChords = null;
