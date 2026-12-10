@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CifraChord",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Extrae cifrados y los convierte a ChordPro.",
   "permissions": ["activeTab", "tabs", "scripting", "clipboardWrite"],
   "host_permissions": [

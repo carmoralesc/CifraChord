@@ -13,6 +13,7 @@
         originalChordPro: '',
         currentChordPro: '',
         transposition: 0,
+        accidentalMode: 'auto', // 'auto' | 'sharp' | 'flat'
         title: '',
         site: ''
     };
@@ -48,11 +49,12 @@
             state.originalChordPro = chordPro;
             state.currentChordPro = chordPro;
             state.transposition = 0;
+            state.accidentalMode = 'auto';
 
             $('meta-title').textContent = data.title || '—';
             $('meta-artist').textContent = data.artist || '—';
 
-            render();
+            updateTranspositionDisplay();
             $('status').hidden = true;
             $('controls').hidden = false;
         } catch (err) {
@@ -71,9 +73,7 @@
                 console.log('[CifraChord] Content script ya activo');
                 return;
             }
-        } catch (_) {
-            // No está activo, inyectaremos
-        }
+        } catch (_) { /* no activo */ }
 
         console.log('[CifraChord] Inyectando content script…');
         try {
@@ -91,24 +91,68 @@
         }
     }
 
-    function render() {
-        $('chordpro-preview').value = state.currentChordPro;
-        $('transpose-display').textContent =
-            state.transposition > 0 ? `+${state.transposition}` : String(state.transposition);
+    function updateTranspositionDisplay() {
+        const info = window.CifraChordParser.transposeChordProWithKey(
+            state.originalChordPro,
+            state.transposition,
+            state.accidentalMode
+        );
+
+        state.currentChordPro = info.text;
+        $('chordpro-preview').value = info.text;
+
+        // Key / transposition display
+        const display = $('transpose-display');
+        const trans = state.transposition;
+        const keyName = info.currentKey ? info.currentKey.name : null;
+
+        if (keyName) {
+            if (trans === 0) {
+                display.textContent = `${keyName} (Orig)`;
+            } else {
+                display.textContent = `${keyName} (${trans > 0 ? '+' : ''}${trans})`;
+            }
+        } else {
+            if (trans === 0) display.textContent = '0';
+            else display.textContent = (trans > 0 ? '+' : '') + trans;
+        }
+
+        // Accidental toggle button
+        const btn = $('btn-accidental');
+        btn.textContent = getAccidentalLabel(state.accidentalMode);
+        btn.title = getAccidentalTooltip(state.accidentalMode);
+    }
+
+    function getAccidentalLabel(mode) {
+        if (mode === 'sharp') return '♯';
+        if (mode === 'flat') return '♭';
+        return 'Auto';
+    }
+
+    function getAccidentalTooltip(mode) {
+        if (mode === 'sharp') return 'Alteraciones: Forzar sostenidos (♯)';
+        if (mode === 'flat') return 'Alteraciones: Forzar bemoles (♭)';
+        return 'Alteraciones: Auto (según círculo de quintas)';
     }
 
     function transpose(delta) {
-        state.transposition += delta;
-        state.currentChordPro = window.CifraChordParser.transposeChordPro(
-            state.originalChordPro, state.transposition
-        );
-        render();
+        let next = state.transposition + delta;
+        if (next >= 12 || next <= -12) next = 0;
+        state.transposition = next;
+        updateTranspositionDisplay();
     }
 
     function resetTransposition() {
         state.transposition = 0;
-        state.currentChordPro = state.originalChordPro;
-        render();
+        state.accidentalMode = 'auto';
+        updateTranspositionDisplay();
+    }
+
+    function cycleAccidental() {
+        const modes = ['auto', 'sharp', 'flat'];
+        const idx = modes.indexOf(state.accidentalMode);
+        state.accidentalMode = modes[(idx + 1) % 3];
+        updateTranspositionDisplay();
     }
 
     async function copyToClipboard() {
@@ -156,6 +200,7 @@
         $('btn-up').addEventListener('click', () => transpose(1));
         $('btn-down').addEventListener('click', () => transpose(-1));
         $('btn-reset').addEventListener('click', resetTransposition);
+        $('btn-accidental').addEventListener('click', cycleAccidental);
         $('btn-copy').addEventListener('click', copyToClipboard);
         $('btn-download').addEventListener('click', downloadFile);
         init();
