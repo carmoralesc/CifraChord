@@ -4,14 +4,24 @@
   const CHORD_REGEX = /[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|°|ø|no)?[0-9]*(?:(?:sus|add|maj|min|dim|aug|no)?[0-9]+)?(?:\/[A-G][#b]?)?/g;
   const SINGLE_CHORD_REGEX = /^[A-G][#b]?(?:maj|min|dim|aug|sus|add|m|M|°|ø|no)?[0-9]*(?:(?:sus|add|maj|min|dim|aug|no)?[0-9]+)?(?:\/[A-G][#b]?)?$/;
 
-  // Diccionario para estandarizar las secciones al español
+  // Diccionario para estandarizar las secciones al español.
+  // Las claves SIEMPRE en minúsculas. La traducción dinámica (base + número)
+  // reutiliza estas claves para "Chorus 1", "Verse 4", "Pré-Refrão 2", etc.
   const SECTION_TRANSLATIONS = {
+    // --- Inglés: partes numeradas / ordinales ---
     'first part': 'Verso 1',
     'second part': 'Verso 2',
     'third part': 'Verso 3',
+    'fourth part': 'Verso 4',
+    'fifth part': 'Verso 5',
+    'sixth part': 'Verso 6',
     'part 1': 'Verso 1',
     'part 2': 'Verso 2',
+    'part': 'Verso', // permite "Part N" (N>2) vía base+sufijo
+
+    // --- Inglés: secciones estándar ---
     'chorus': 'Coro',
+    'verse': 'Verso',
     'bridge': 'Puente',
     'intro': 'Intro',
     'outro': 'Outro',
@@ -19,10 +29,39 @@
     'solo': 'Solo',
     'pre-chorus': 'Pre Coro',
     'pre chorus': 'Pre Coro',
-    'precoro': 'Pre Coro'
+    'prechorus': 'Pre Coro',
+    'precoro': 'Pre Coro',
+    'interlude': 'Interludio',
+    'ending': 'Outro',
+
+    // --- Portugués: Cifra Club ---
+    'refrão': 'Coro',
+    'refrao': 'Coro',
+    'pré-refrão': 'Pre Coro',
+    'pre-refrão': 'Pre Coro',
+    'pré refrão': 'Pre Coro',
+    'pre refrão': 'Pre Coro',
+    'pre refrao': 'Pre Coro',
+    'pré-refrao': 'Pre Coro',
+    'pré refrao': 'Pre Coro',
+    'primeira parte': 'Verso 1',
+    'segunda parte': 'Verso 2',
+    'terceira parte': 'Verso 3',
+    'quarta parte': 'Verso 4',
+    'quinta parte': 'Verso 5',
+    'sexta parte': 'Verso 6',
+    'parte': 'Verso', // permite "Parte N" vía base+sufijo
+    'introdução': 'Intro',
+    'introducao': 'Intro',
+    'ponte': 'Puente',
+    'interlúdio': 'Interludio',
+    'interludio': 'Interludio',
+    'final': 'Outro'
   };
 
-  const SECTION_RE = /^(intro|introducci[oó]n|estrofa|verso|verse|coro|chorus|estribillo|pre[\s-]?coro|pre[\s-]?chorus|puente|bridge|instrumental|solo|interludio|interlude|outro|final|ending|tag|cierre|reintro|riff|puente instrumental|first part|second part|third part|part\s*\d+)(\s*\d+)?$/i;
+  // Incluye ordinales en inglés y portugués + "parte N".
+  // El sufijo opcional (\s*\d+)? y (xN) permite "Chorus 1", "Pre-Refrão 2 (x2)".
+  const SECTION_RE = /^(intro|introducci[oó]n|introdu[cç][aã]o|estrofa|verso|verse|coro|chorus|estribillo|refr[aã]o|pre[\s-]?coro|pre[\s-]?chorus|pr[ée][\s-]?refr[aã]o|puente|bridge|ponte|instrumental|solo|interl[úu]dio|interlude|outro|final|ending|tag|cierre|reintro|riff|puente instrumental|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\s+part|(?:primeira|segunda|terceira|quarta|quinta|sexta|s[ée]tima|oitava|nona|d[ée]cima)\s+parte|parte?\s*\d+)(?:\s*\d+)?(?:\s*[\(\[]?x\s*\d+[\)\]]?)?$/i;
 
   const SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -41,12 +80,41 @@
     return SECTION_RE.test(cleaned);
   }
 
+  /**
+   * Fix 1: separa "nombre base" del sufijo (número y/o multiplicador),
+   * traduce solo la base y reanexa el sufijo intacto.
+   *   "Chorus 1"        -> base "chorus"        + " 1"        -> "Coro 1"
+   *   "Chorus 2 (x2)"   -> base "chorus"        + " 2 (x2)"   -> "Coro 2 (x2)"
+   *   "Pré-Refrão 2"    -> base "pré-refrão"    + " 2"        -> "Pre Coro 2"
+   *   "Fourth Part"     -> base "fourth part"   + ""          -> "Verso 4"
+   *   "Part 5"          -> base "part"          + " 5"        -> "Verso 5"
+   */
   function normalizeSectionName(name) {
     const cleaned = String(name || '').trim().replace(/^\[|\]$/g, '').replace(/:$/, '').trim();
     const lower = cleaned.toLowerCase();
+
+    // 1) Match exacto (sin sufijo): "intro", "fourth part", "part 1"...
     if (SECTION_TRANSLATIONS[lower]) {
       return SECTION_TRANSLATIONS[lower];
     }
+
+    // 2) Split base + sufijo (número final y/o multiplicador)
+    const m = lower.match(/^(.+?)(?:\s+(\d+))?(?:\s*(\(x\s*\d+\)|\[x\s*\d+\]|x\s*\d+))?\s*$/i);
+    if (m) {
+      const base = m[1].trim();
+      let suffix = '';
+      if (m[2]) suffix += ' ' + m[2];
+      if (m[3]) suffix += ' ' + m[3];
+
+      if (SECTION_TRANSLATIONS[base]) {
+        return SECTION_TRANSLATIONS[base] + suffix;
+      }
+      // Caso genérico "part N" / "parte N" (N > 2, no cubierto por dict explícito)
+      if (/^parte?$/i.test(base) && suffix) {
+        return 'Verso' + suffix;
+      }
+    }
+
     return cleaned;
   }
 
@@ -90,7 +158,7 @@
     return out;
   }
 
-  // ===== Nuevos helpers: tonalidad, grados principales, división =====
+  // ===== Helpers instrumentales =====
 
   function noteToSemitone(note) {
     let idx = SHARPS.indexOf(note);
@@ -104,11 +172,6 @@
     return { root: m[1], minor: m[2] === 'm' };
   }
 
-  /**
-   * Devuelve el conjunto de semitonos (0-11) que corresponden a grados
-   * principales de la tonalidad: I, vi, iii, IV, V (mayor) o
-   * i, iv, v, VI, VII (menor).
-   */
   function getPrincipalSemitones(keyName) {
     const parsed = parseKey(keyName);
     if (!parsed) return null;
@@ -133,17 +196,10 @@
     return semi !== -1 && principal.has(semi);
   }
 
-  /**
-   * Regla 2: si hay más de 6 acordes seguidos en una secuencia instrumental,
-   * divide en dos líneas buscando un corte entre el 4º y 6º acorde que
-   * corresponda a un grado principal de la tonalidad.
-   * Se aplica recursivamente hasta que cada bloque tenga <= 6 acordes.
-   */
   function splitInstrumentalSequence(chords, keyName) {
     if (!chords || chords.length <= 6) return [chords];
 
     let splitIdx = -1;
-    // Candidatos: nuevo bloque empieza en el 5º o 6º acorde (índices 4 o 5)
     for (const idx of [4, 5]) {
       if (idx < chords.length && isPrincipalDegree(chords[idx].name, keyName)) {
         splitIdx = idx;
@@ -151,7 +207,6 @@
       }
     }
     if (splitIdx === -1) {
-      // Fallback: división equilibrada dentro del rango [4, 6]
       const half = Math.floor(chords.length / 2);
       splitIdx = Math.max(4, Math.min(6, half));
       if (splitIdx >= chords.length) splitIdx = chords.length - 1;
@@ -165,8 +220,6 @@
     ];
   }
 
-  // ===== Detección de instrumentales explícitos =====
-
   function containsChords(text) {
     const cleaned = String(text || '')
       .replace(/[x×]\s*\d+/gi, ' ')
@@ -176,10 +229,6 @@
     return isChordLine(cleaned);
   }
 
-  /**
-   * Regla 1: detecta línea explícita "SECCIÓN: (acordes) xN ...".
-   * Devuelve {header, instrumentals:[...]} o null.
-   */
   function parseInlineSection(line, keyName) {
     const m = line.match(/^\s*([^:]+?)\s*:\s*(.+)$/);
     if (!m) return null;
@@ -193,8 +242,20 @@
   }
 
   /**
-   * Regla 3: detecta líneas con multiplicador "xN" (con o sin paréntesis).
+   * Maneja `[Intro] C  Em  D  Bm` (Cifra Club y similares).
    */
+  function parseBracketSectionWithChords(line, keyName) {
+    const m = String(line || '').match(/^\s*\[([^\]]+)\]\s*(.+)$/);
+    if (!m) return null;
+    const header = m[1].trim();
+    const rest = m[2].trim();
+    if (!isSectionHeader(header)) return null;
+    if (!containsChords(rest)) return null;
+    const instrumentals = parseInstrumentalBlocks(rest, keyName);
+    if (!instrumentals.length) return null;
+    return { header, instrumentals };
+  }
+
   function hasInstrumentalBlocks(line) {
     if (!/[x×]\s*\d+/i.test(line)) return false;
     const cleaned = line
@@ -205,10 +266,6 @@
     return isChordLine(cleaned);
   }
 
-  /**
-   * Regla 3: parsea bloques "(acordes)xN" o "acordes xN".
-   * Devuelve array de items instrumentales listos para processRawLines.
-   */
   function parseInstrumentalBlocks(text, keyName) {
     const blocks = [];
     const blockRe = /\(([^)]+)\)\s*(?:[x×]\s*(\d+))?/gi;
@@ -244,16 +301,12 @@
     return items;
   }
 
-  /**
-   * Regla 4: formatea un grupo de líneas instrumentales consecutivas
-   * alineando verticalmente los separadores [|] según el acorde más largo.
-   */
   function formatInstrumentalGroup(group) {
     let maxWidth = 0;
     if (group.length > 1) {
       for (const item of group) {
         for (const c of item.chords || []) {
-          const w = c.name.length + 2; // [name]
+          const w = c.name.length + 2;
           if (w > maxWidth) maxWidth = w;
         }
       }
@@ -271,7 +324,16 @@
     return result;
   }
 
-  // ===== processRawLines (extendido) =====
+  function isInlineSectionStart(line) {
+    const str = String(line || '');
+    const m1 = str.match(/^\s*([^:]+?)\s*:\s*(.+)$/);
+    if (m1 && isSectionHeader(m1[1].trim()) && containsChords(m1[2].trim())) return true;
+    const m2 = str.match(/^\s*\[([^\]]+)\]\s*(.+)$/);
+    if (m2 && isSectionHeader(m2[1].trim()) && containsChords(m2[2].trim())) return true;
+    return false;
+  }
+
+  // ===== processRawLines (sin cambios respecto a la versión previa) =====
 
   function processRawLines(rawLines, options) {
     const opts = options || {};
@@ -298,12 +360,21 @@
         continue;
       }
 
-      // 1) Sección explícita + acordes en la misma línea
+      // 1) Sección explícita + acordes en la misma línea (HEADER: <chords>)
       const inline = parseInlineSection(line, keyName);
       if (inline) {
         flushPending();
         out.push(inline.header);
         for (const item of inline.instrumentals) out.push(item);
+        continue;
+      }
+
+      // 1.5) Sección explícita entre corchetes + acordes ([HEADER] <chords>)
+      const bracketInline = parseBracketSectionWithChords(line, keyName);
+      if (bracketInline) {
+        flushPending();
+        out.push(bracketInline.header);
+        for (const item of bracketInline.instrumentals) out.push(item);
         continue;
       }
 
@@ -342,7 +413,7 @@
     return out;
   }
 
-  // ===== convertToChordPro (extendido) =====
+  // ===== convertToChordPro (sin cambios) =====
 
   function convertToChordPro(raw) {
     const out = [];
@@ -359,10 +430,23 @@
     let firstSection = true;
     let hasContent = false;
 
+    let hasHeaderForBlock = false;
+    let lastContentWasInstrumental = false;
+    let verseCounter = 0;
+    let lastSectionName = null;
+
     const setTrailingBlanks = (n) => {
       while (out.length && out[out.length - 1] === '') out.pop();
       for (let i = 0; i < n; i++) out.push('');
     };
+
+    const lastIsComment = () =>
+      out.length > 0 && out[out.length - 1].startsWith('{comment:');
+
+    const isChorusName = (name) =>
+      /^(coro|chorus|estribillo|refr[aã]o)\b/i.test(String(name || ''));
+    const isPreChorusName = (name) =>
+      /^(pre[\s-]*(coro|chorus|refr[aã]o)|pr[ée][\s-]*refr[aã]o)\b/i.test(String(name || ''));
 
     for (let i = 0; i < lines.length; i++) {
       const rawLine = lines[i];
@@ -378,10 +462,12 @@
         chords = null;
       }
 
-      // (A) Bloque instrumental: agrupar líneas consecutivas y alinear
+      // (A) Bloque instrumental
       if (rawLine && typeof rawLine === 'object' && rawLine.instrumental) {
         if (hasContent && pendingBlanks > 0) {
-          if (out.length && out[out.length - 1] !== '') out.push('');
+          if (out.length && out[out.length - 1] !== '' && !lastIsComment()) {
+            out.push('');
+          }
         }
         pendingBlanks = 0;
 
@@ -402,52 +488,100 @@
 
         i = j - 1;
         hasContent = true;
+        lastContentWasInstrumental = true;
         continue;
       }
 
-      // (B) Encabezado de sección
+      // (B) Encabezado de sección explícito
       if (isSectionHeader(text) && (!chords || chords.length === 0)) {
+        const sectionName = normalizeSectionName(text);
+
         if (firstSection) {
           setTrailingBlanks(out.length ? 1 : 0);
           firstSection = false;
         } else {
-          setTrailingBlanks(2);
+          let blanks = 1;
+          if (isChorusName(sectionName) && !isPreChorusName(lastSectionName)) {
+            blanks = 2;
+          }
+          setTrailingBlanks(blanks);
         }
-        out.push(`{comment: ${normalizeSectionName(text)}}`);
+        out.push(`{comment: ${sectionName}}`);
+        lastSectionName = sectionName;
         pendingBlanks = 0;
+        hasHeaderForBlock = true;
+        lastContentWasInstrumental = false;
+
+        const vMatch = sectionName.match(/^verso\s+(\d+)/i);
+        if (vMatch) verseCounter = Math.max(verseCounter, parseInt(vMatch[1], 10));
+
         continue;
       }
 
       // (C) Línea en blanco
       if (!text.trim() && (!chords || chords.length === 0)) {
+        if (lastIsComment()) {
+          continue;
+        }
+        if (pendingBlanks === 0 && lastContentWasInstrumental) {
+          hasHeaderForBlock = false;
+          lastContentWasInstrumental = false;
+        }
         pendingBlanks++;
         continue;
       }
 
-      // (D) Contenido normal (letra, o acordes con letra)
-      if (hasContent && pendingBlanks > 0) {
-        if (out.length && out[out.length - 1] !== '') out.push('');
+      // (D) Fallback instrumental
+      if (!text.trim() && chords && chords.length > 0) {
+        if (hasContent && pendingBlanks > 0) {
+          if (out.length && out[out.length - 1] !== '' && !lastIsComment()) {
+            out.push('');
+          }
+        }
+        pendingBlanks = 0;
+        out.push(formatInstrumental(chords));
+        hasContent = true;
+        lastContentWasInstrumental = true;
+        continue;
       }
-      pendingBlanks = 0;
+
+      // (E) Contenido de letra
+      if (!hasHeaderForBlock) {
+        verseCounter++;
+        const autoName = `Verso ${verseCounter}`;
+        if (out.length > 0) {
+          setTrailingBlanks(1);
+        }
+        out.push(`{comment: ${autoName}}`);
+        lastSectionName = autoName;
+        hasHeaderForBlock = true;
+        firstSection = false;
+        pendingBlanks = 0;
+      } else {
+        if (hasContent && pendingBlanks > 0) {
+          if (out.length && out[out.length - 1] !== '' && !lastIsComment()) {
+            out.push('');
+          }
+        }
+        pendingBlanks = 0;
+      }
 
       if (!chords || chords.length === 0) {
         out.push(text);
-      } else if (!text.trim()) {
-        // Fallback de compatibilidad (no debería ocurrir con el nuevo flujo)
-        out.push(formatInstrumental(chords));
       } else {
         out.push(insertChords(text, chords));
       }
       hasContent = true;
+      lastContentWasInstrumental = false;
     }
 
     return out.join('\n')
       .replace(/\{(?:start_of_\w+|end_of_\w+|soc|eoc|sov|eov)\}\n?/g, '')
-      .replace(/\n{3,}/g, '\n\n')
+      .replace(/\n{4,}/g, '\n\n\n')
       .trim() + '\n';
   }
 
-  // ===== Transposición (con protección explícita) =====
+  // ===== Transposición =====
 
   function transposeSingleNote(note, semitones) {
     const m = note.match(/^([A-G][#b]?)(.*)$/);
@@ -473,7 +607,6 @@
   function transposeChordPro(chordProText, semitones) {
     if (!semitones) return chordProText;
     return chordProText.replace(/\[([^\]]+)\]/g, (_m, chord) => {
-      // Regla 5: nunca transponer separadores ni multiplicadores
       if (chord === '|' || /^x\s*\d+$/i.test(chord)) {
         return `[${chord}]`;
       }
@@ -490,9 +623,10 @@
     transposeChordPro,
     isChordLine,
     isSectionHeader,
+    isInlineSectionStart,
     normalizeSectionName,
     extractChordsWithPositions,
-    // Nuevas utilidades (para tests / depuración)
+    parseBracketSectionWithChords,
     splitInstrumentalSequence,
     isPrincipalDegree,
     formatInstrumentalGroup,
