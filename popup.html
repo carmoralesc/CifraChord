@@ -9,9 +9,21 @@
 
 <body>
     <header>
-        <h1>CifraChord</h1>
+        <div class="brand">
+            <span class="brand-icon" aria-hidden="true">♪</span>
+            <h1>CifraChord</h1>
+        </div>
         <span id="site-badge" class="badge">—</span>
     </header>
+
+    <nav class="subbar" aria-label="Accesos rápidos">
+        <button id="btn-settings" class="icon-btn" type="button" title="Ajustes">
+            <span aria-hidden="true">⚙️</span><span>Ajustes</span>
+        </button>
+        <button id="btn-login" class="icon-btn" type="button" title="Iniciar sesión">
+            <span aria-hidden="true">👤</span><span>Iniciar sesión</span>
+        </button>
+    </nav>
 
     <main>
         <div id="status" class="status">Detectando sitio…</div>
@@ -19,28 +31,49 @@
         <div id="error" class="error" hidden></div>
 
         <div id="controls" hidden>
-            <div class="meta">
-                <div><span class="lbl">Título:</span> <span id="meta-title">—</span></div>
-                <div><span class="lbl">Artista:</span> <span id="meta-artist">—</span></div>
+            <div class="meta-card">
+                <div class="meta-row">
+                    <span class="lbl">Título</span>
+                    <span id="meta-title" class="meta-value">—</span>
+                </div>
+                <div class="meta-row">
+                    <span class="lbl">Artista</span>
+                    <span id="meta-artist" class="meta-value">—</span>
+                </div>
+                <div class="meta-row">
+                    <span class="lbl">Tono</span>
+                    <span class="meta-key-wrap">
+                        <span id="meta-key" class="meta-value meta-key">—</span>
+                        <span id="key-status-pill" class="pill" hidden>
+                            <span class="pill-dot" aria-hidden="true"></span>
+                            <span id="key-status-text">Original</span>
+                        </span>
+                    </span>
+                </div>
             </div>
 
             <div class="transpose">
-                <button id="btn-down" title="Bajar semitono">−1</button>
-                <span id="transpose-display">0</span>
-                <button id="btn-up" title="Subir semitono">+1</button>
-                <button id="btn-reset" class="ghost" title="Volver a tono original">Reset</button>
-                <button id="btn-accidental" class="ghost" title="Alteraciones: Auto">Auto</button>
+                <button id="btn-down" class="step-btn" type="button" title="Bajar semitono">−1</button>
+                <div class="key-display" title="Tonalidad actual">
+                    <span id="transpose-display">0</span>
+                </div>
+                <button id="btn-up" class="step-btn" type="button" title="Subir semitono">+1</button>
+                <button id="btn-accidental" class="ghost-btn push-right" type="button"
+                    title="Alteraciones: Auto">Auto</button>
+                <button id="btn-reset" class="ghost-btn" type="button" title="Volver al tono original">Reset</button>
             </div>
 
-            <label class="lbl">ChordPro:</label>
+            <label class="lbl preview-label" for="chordpro-preview">ChordPro</label>
             <textarea id="chordpro-preview" readonly spellcheck="false"></textarea>
 
             <div class="actions">
-                <button id="btn-copy" class="primary">📋 Copiar</button>
-                <button id="btn-download">⬇ Descargar .cho</button>
+                <button id="btn-copy" class="primary" type="button">📋 Copiar</button>
+                <button id="btn-download" class="secondary" type="button">⬇ Descargar .cho</button>
             </div>
         </div>
     </main>
+
+    <div id="toast" class="toast" hidden></div>
 
     <script src="parser.js"></script>
     <script src="popup.js"></script>

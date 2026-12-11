@@ -18,6 +18,10 @@
         site: ''
     };
 
+    /* ============================================================
+     * Init
+     * ============================================================ */
+
     async function init() {
         try {
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -91,6 +95,10 @@
         }
     }
 
+    /* ============================================================
+     * Transposition display
+     * ============================================================ */
+
     function updateTranspositionDisplay() {
         const info = window.CifraChordParser.transposeChordProWithKey(
             state.originalChordPro,
@@ -101,26 +109,71 @@
         state.currentChordPro = info.text;
         $('chordpro-preview').value = info.text;
 
-        // Key / transposition display
-        const display = $('transpose-display');
         const trans = state.transposition;
-        const keyName = info.currentKey ? info.currentKey.name : null;
+        const currentKeyName = info.currentKey ? info.currentKey.name : null;
 
-        if (keyName) {
-            if (trans === 0) {
-                display.textContent = `${keyName} (Orig)`;
-            } else {
-                display.textContent = `${keyName} (${trans > 0 ? '+' : ''}${trans})`;
-            }
+        // Central display: ONLY the resulting key (fallback: step count)
+        const display = $('transpose-display');
+        if (currentKeyName) {
+            display.textContent = currentKeyName;
+        } else if (trans === 0) {
+            display.textContent = '0';
         } else {
-            if (trans === 0) display.textContent = '0';
-            else display.textContent = (trans > 0 ? '+' : '') + trans;
+            display.textContent = (trans > 0 ? '+' : '−') + Math.abs(trans);
         }
 
-        // Accidental toggle button
-        const btn = $('btn-accidental');
-        btn.textContent = getAccidentalLabel(state.accidentalMode);
-        btn.title = getAccidentalTooltip(state.accidentalMode);
+        // Metadata base key (original, not transposed)
+        const originalKey = info.originalKey || null;
+        $('meta-key').textContent = originalKey || '—';
+
+        // Status pill (Original / +N tonos)
+        const pill = $('key-status-pill');
+        const pillText = $('key-status-text');
+        if (!originalKey) {
+            pill.hidden = true;
+        } else {
+            pill.hidden = false;
+            if (trans === 0) {
+                pill.classList.remove('modified');
+                pillText.textContent = 'Original';
+            } else {
+                pill.classList.add('modified');
+                pillText.textContent = formatTones(trans);
+            }
+        }
+
+        // Accidental toggle
+        const accBtn = $('btn-accidental');
+        accBtn.textContent = getAccidentalLabel(state.accidentalMode);
+        accBtn.title = getAccidentalTooltip(state.accidentalMode);
+        accBtn.classList.toggle('active', state.accidentalMode !== 'auto');
+    }
+
+    /**
+     * Convierte semitonos a "tonos musicales" con signo y pluralización correcta.
+     *   1  -> "+½ tono"        -1  -> "−½ tono"
+     *   2  -> "+1 tono"        -2  -> "−1 tono"
+     *   3  -> "+1½ tonos"      -3  -> "−1½ tonos"
+     *   4  -> "+2 tonos"       -4  -> "−2 tonos"
+     *   11 -> "+5½ tonos"      -11 -> "−5½ tonos"
+     */
+    function formatTones(semitones) {
+        if (semitones === 0) return 'Original';
+        const abs = Math.abs(semitones);
+        const sign = semitones > 0 ? '+' : '−';
+
+        let toneStr;
+        if (abs === 1) {
+            toneStr = '½ tono';
+        } else if (abs === 2) {
+            toneStr = '1 tono';
+        } else {
+            const whole = Math.floor(abs / 2);
+            const hasHalf = abs % 2 === 1;
+            const num = hasHalf ? `${whole}½` : `${whole}`;
+            toneStr = `${num} tonos`;
+        }
+        return `${sign}${toneStr}`;
     }
 
     function getAccidentalLabel(mode) {
@@ -134,6 +187,10 @@
         if (mode === 'flat') return 'Alteraciones: Forzar bemoles (♭)';
         return 'Alteraciones: Auto (según círculo de quintas)';
     }
+
+    /* ============================================================
+     * Transposition actions (cyclic, mode-preserving)
+     * ============================================================ */
 
     function transpose(delta) {
         let next = state.transposition + delta;
@@ -155,6 +212,10 @@
         updateTranspositionDisplay();
     }
 
+    /* ============================================================
+     * Actions
+     * ============================================================ */
+
     async function copyToClipboard() {
         try {
             await navigator.clipboard.writeText(state.currentChordPro);
@@ -162,7 +223,10 @@
             const orig = btn.textContent;
             btn.textContent = '✓ Copiado';
             btn.classList.add('success');
-            setTimeout(() => { btn.textContent = orig; btn.classList.remove('success'); }, 1400);
+            setTimeout(() => {
+                btn.textContent = orig;
+                btn.classList.remove('success');
+            }, 1400);
         } catch (err) {
             flashError('No se pudo copiar: ' + err.message);
         }
@@ -183,6 +247,10 @@
         setTimeout(() => URL.revokeObjectURL(url), 800);
     }
 
+    /* ============================================================
+     * UI helpers
+     * ============================================================ */
+
     function setBadge(kind, text) {
         const b = $('site-badge');
         b.textContent = text;
@@ -196,13 +264,42 @@
         setTimeout(() => { el.hidden = true; }, 3000);
     }
 
+    let toastTimer = null;
+    function showToast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.hidden = false;
+        // Reinicia la animación de entrada en toasts consecutivos
+        t.style.animation = 'none';
+        void t.offsetWidth;
+        t.style.animation = '';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
+    }
+
+    /* ============================================================
+     * Wiring
+     * ============================================================ */
+
     document.addEventListener('DOMContentLoaded', () => {
+        // Transposition
         $('btn-up').addEventListener('click', () => transpose(1));
         $('btn-down').addEventListener('click', () => transpose(-1));
         $('btn-reset').addEventListener('click', resetTransposition);
         $('btn-accidental').addEventListener('click', cycleAccidental);
+
+        // Actions
         $('btn-copy').addEventListener('click', copyToClipboard);
         $('btn-download').addEventListener('click', downloadFile);
+
+        // Header / subbar (futuros accesos)
+        $('btn-settings').addEventListener('click', () => {
+            showToast('⚙️ Ajustes — Próximamente');
+        });
+        $('btn-login').addEventListener('click', () => {
+            showToast('👤 Iniciar sesión — Próximamente');
+        });
+
         init();
     });
 })();
