@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="dark-neon">
 
 <head>
     <meta charset="UTF-8">
@@ -13,63 +13,139 @@
             <span class="brand-icon" aria-hidden="true">♪</span>
             <h1>CifraChord</h1>
         </div>
-        <span id="site-badge" class="badge">—</span>
+        <div class="header-actions">
+            <button id="btn-settings" class="gear-btn" type="button" title="Ajustes" aria-label="Ajustes">
+                <svg class="icon-gear" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" />
+                    <path
+                        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+                <svg class="icon-exit" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+                <span class="gear-label">Ajustes</span>
+            </button>
+            <span id="site-badge" class="badge">—</span>
+        </div>
     </header>
 
-    <nav class="subbar" aria-label="Accesos rápidos">
-        <button id="btn-settings" class="icon-btn" type="button" title="Ajustes">
-            <span aria-hidden="true">⚙️</span><span>Ajustes</span>
-        </button>
-        <button id="btn-login" class="icon-btn" type="button" title="Iniciar sesión">
-            <span aria-hidden="true">👤</span><span>Iniciar sesión</span>
-        </button>
-    </nav>
-
     <main>
-        <div id="status" class="status">Detectando sitio…</div>
+        <div id="main-view">
+            <div id="status" class="status">Detectando sitio…</div>
+            <div id="error" class="error" hidden></div>
 
-        <div id="error" class="error" hidden></div>
+            <div id="controls" hidden>
+                <div class="meta-card">
+                    <div class="meta-row">
+                        <span class="lbl">Título</span>
+                        <span id="meta-title" class="meta-value">—</span>
+                    </div>
+                    <div class="meta-row">
+                        <span class="lbl">Artista</span>
+                        <span id="meta-artist" class="meta-value">—</span>
+                    </div>
 
-        <div id="controls" hidden>
-            <div class="meta-card">
-                <div class="meta-row">
-                    <span class="lbl">Título</span>
-                    <span id="meta-title" class="meta-value">—</span>
+                    <!-- Fila Tono: pill + controles inline con hover-reveal -->
+                    <div class="meta-row tonality-row" id="tonality-row">
+                        <span class="lbl">Tono</span>
+                        <div class="tonality-controls">
+                            <button id="btn-accidental" class="ghost-btn" type="button"
+                                title="Alteraciones: Auto">Auto</button>
+                            <button id="btn-reset" class="ghost-btn is-collapsed" type="button"
+                                title="Volver al tono original">Reset</button>
+                            <button id="btn-down" class="step-btn" type="button" title="Bajar semitono">−1</button>
+                            <span id="transpose-display" class="current-key" title="Tonalidad actual">—</span>
+                            <button id="btn-up" class="step-btn" type="button" title="Subir semitono">+1</button>
+                            <span id="key-status-pill" class="pill" hidden>
+                                <span class="pill-dot" aria-hidden="true"></span>
+                                <span id="key-status-text">Original</span>
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                <div class="meta-row">
-                    <span class="lbl">Artista</span>
-                    <span id="meta-artist" class="meta-value">—</span>
-                </div>
-                <div class="meta-row">
-                    <span class="lbl">Tono</span>
-                    <span class="meta-key-wrap">
-                        <span id="meta-key" class="meta-value meta-key">—</span>
-                        <span id="key-status-pill" class="pill" hidden>
-                            <span class="pill-dot" aria-hidden="true"></span>
-                            <span id="key-status-text">Original</span>
-                        </span>
-                    </span>
+
+                <label class="lbl preview-label" for="chordpro-preview">ChordPro</label>
+                <textarea id="chordpro-preview" readonly spellcheck="false"></textarea>
+
+                <div class="actions">
+                    <button id="btn-copy" class="primary" type="button">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                        </svg>
+                        <span>Copiar</span>
+                    </button>
+                    <button id="btn-download" class="secondary" type="button">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                        </svg>
+                        <span>Descargar .cho</span>
+                    </button>
                 </div>
             </div>
+        </div>
 
-            <div class="transpose">
-                <button id="btn-down" class="step-btn" type="button" title="Bajar semitono">−1</button>
-                <div class="key-display" title="Tonalidad actual">
-                    <span id="transpose-display">0</span>
+        <div id="settings-view" hidden>
+            <div class="settings-header">
+                <h2>Ajustes</h2>
+                <p class="settings-subtitle">Personaliza tu experiencia con CifraChord</p>
+            </div>
+
+            <section class="settings-section">
+                <h3 class="settings-title">Apariencia</h3>
+                <div class="theme-grid" role="radiogroup" aria-label="Tema visual">
+                    <label class="theme-option">
+                        <input type="radio" name="theme" value="dark-neon" checked>
+                        <span class="theme-preview" data-preview="dark-neon"></span>
+                        <span class="theme-name">Dark Neon</span>
+                    </label>
+                    <label class="theme-option">
+                        <input type="radio" name="theme" value="studio">
+                        <span class="theme-preview" data-preview="studio"></span>
+                        <span class="theme-name">Studio Dark</span>
+                    </label>
+                    <label class="theme-option">
+                        <input type="radio" name="theme" value="light">
+                        <span class="theme-preview" data-preview="light"></span>
+                        <span class="theme-name">Light Minimal</span>
+                    </label>
+                    <label class="theme-option">
+                        <input type="radio" name="theme" value="solarized">
+                        <span class="theme-preview" data-preview="solarized"></span>
+                        <span class="theme-name">Warm Paper</span>
+                    </label>
                 </div>
-                <button id="btn-up" class="step-btn" type="button" title="Subir semitono">+1</button>
-                <button id="btn-accidental" class="ghost-btn push-right" type="button"
-                    title="Alteraciones: Auto">Auto</button>
-                <button id="btn-reset" class="ghost-btn" type="button" title="Volver al tono original">Reset</button>
-            </div>
+            </section>
 
-            <label class="lbl preview-label" for="chordpro-preview">ChordPro</label>
-            <textarea id="chordpro-preview" readonly spellcheck="false"></textarea>
+            <section class="settings-section">
+                <h3 class="settings-title">Preferencia enarmónica</h3>
+                <p class="settings-desc">Al transponer a una tonalidad con 6 alteraciones (F♯/G♭ mayor o D♯m/E♭m menor),
+                    usar:</p>
+                <div class="radio-group" role="radiogroup" aria-label="Preferencia enarmónica">
+                    <label class="radio-option">
+                        <input type="radio" name="enarmonic" value="sharp" checked>
+                        <span class="radio-mark" aria-hidden="true"></span>
+                        <span>Preferir Fa♯ / Re♯m (Sostenidos)</span>
+                    </label>
+                    <label class="radio-option">
+                        <input type="radio" name="enarmonic" value="flat">
+                        <span class="radio-mark" aria-hidden="true"></span>
+                        <span>Preferir Sol♭ / Mi♭m (Bemoles)</span>
+                    </label>
+                </div>
+            </section>
 
-            <div class="actions">
-                <button id="btn-copy" class="primary" type="button">📋 Copiar</button>
-                <button id="btn-download" class="secondary" type="button">⬇ Descargar .cho</button>
-            </div>
+            <section class="settings-section">
+                <h3 class="settings-title">Cuenta</h3>
+                <button id="btn-login" class="secondary full-width" type="button">Iniciar sesión (Próximamente)</button>
+            </section>
         </div>
     </main>
 
